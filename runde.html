@@ -1,0 +1,193 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10251d">
+<title>Neue Runde | Golf Performance</title>
+<style>
+:root {
+  --bg:#0c1713; --panel:#172820; --green:#315d46;
+  --gold:#c9ad68; --text:#f3f4ef; --muted:#9eaaa1;
+}
+* {box-sizing:border-box}
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+}
+header {
+  background:#10251d; padding:24px 18px;
+  border-bottom:1px solid #31483b;
+}
+a {color:var(--gold); text-decoration:none}
+h1 {font-size:25px; margin:10px 0 4px}
+main {max-width:650px; margin:auto; padding:18px}
+label {display:block; color:var(--muted); font-size:13px; margin-bottom:6px}
+input,select {
+  width:100%; padding:12px; border-radius:9px;
+  border:1px solid #405448; background:#101e17;
+  color:var(--text); font-size:16px;
+}
+.field {margin:14px 0}
+.summary {
+  display:grid; grid-template-columns:repeat(3,1fr);
+  gap:8px; margin:20px 0;
+}
+.stat {
+  background:var(--panel); padding:13px 8px;
+  border-radius:10px; text-align:center;
+}
+.stat small {color:var(--muted); font-size:11px}
+.stat strong {display:block; color:var(--gold); font-size:23px; margin-top:5px}
+.hole {
+  background:var(--panel); border:1px solid #304638;
+  border-radius:12px; padding:14px; margin:10px 0;
+}
+.hole h3 {margin:0 0 12px; color:var(--gold); font-size:16px}
+.fields {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+button {
+  border:0; border-radius:10px; padding:15px;
+  font-size:15px; font-weight:700; cursor:pointer;
+}
+.save {background:var(--gold); color:#18251c; width:100%; margin:20px 0 10px}
+.back {background:#263b2e; color:var(--text); width:100%}
+.message {color:var(--muted); font-size:13px; line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← Dashboard</a>
+  <h1>Neue Runde erfassen</h1>
+  <div style="color:#9eaaa1">Deine persönliche Scorekarte</div>
+</header>
+
+<main>
+  <div class="field">
+    <label for="course">Golfplatz</label>
+    <input id="course" placeholder="Name des Golfplatzes">
+  </div>
+  <div class="fields">
+    <div class="field">
+      <label for="date">Datum</label>
+      <input id="date" type="date">
+    </div>
+    <div class="field">
+      <label for="tee">Abschlag</label>
+      <select id="tee">
+        <option>Gelb</option>
+        <option>Weiß</option>
+        <option>Blau</option>
+        <option>Rot</option>
+        <option>Andere</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div class="stat"><small>Schläge</small><strong id="total">0</strong></div>
+    <div class="stat"><small>Putts</small><strong id="puttsTotal">0</strong></div>
+    <div class="stat"><small>Par</small><strong id="parTotal">72</strong></div>
+  </div>
+
+  <h2>Scorekarte – 18 Löcher</h2>
+  <div id="holes"></div>
+
+  <button class="save" onclick="saveRound()">Runde lokal speichern</button>
+  <p id="message" class="message">
+    Deine Eingaben werden zunächst in diesem Browser gespeichert.
+  </p>
+  <button class="back" onclick="location.href='index.html'">Zurück zum Dashboard</button>
+</main>
+
+<script>
+const pars = [4,4,3,5,4,4,3,4,5,4,4,3,5,4,4,3,4,5];
+const holes = document.getElementById("holes");
+
+pars.forEach((par, i) => {
+  const n = i + 1;
+  holes.insertAdjacentHTML("beforeend", `
+    <section class="hole">
+      <h3>Loch ${n}</h3>
+      <div class="fields">
+        <div><label>Par</label>
+          <select id="par${n}" onchange="calculate()">
+            ${[3,4,5,6].map(p=>`<option ${p===par?'selected':''}>${p}</option>`).join("")}
+          </select>
+        </div>
+        <div><label>Score</label>
+          <input id="score${n}" type="number" min="1" max="20"
+            placeholder="–" oninput="calculate()">
+        </div>
+        <div><label>Putts</label>
+          <input id="putts${n}" type="number" min="0" max="10"
+            placeholder="–" oninput="calculate()">
+        </div>
+        <div><label>Fairway</label>
+          <select id="fairway${n}">
+            <option value="na">Nicht relevant</option>
+            <option value="hit">Getroffen</option>
+            <option value="miss">Verfehlt</option>
+          </select>
+        </div>
+        <div><label>Green in Regulation</label>
+          <select id="gir${n}">
+            <option value="">Nicht erfasst</option>
+            <option value="yes">Ja</option>
+            <option value="no">Nein</option>
+          </select>
+        </div>
+        <div><label>Strafschläge</label>
+          <input id="penalty${n}" type="number" min="0" max="10"
+            value="0">
+        </div>
+      </div>
+    </section>
+  `);
+});
+
+document.getElementById("date").value =
+  new Date().toISOString().slice(0,10);
+
+function calculate() {
+  let score=0, putts=0, par=0;
+  for(let n=1;n<=18;n++) {
+    score += Number(document.getElementById("score"+n).value)||0;
+    putts += Number(document.getElementById("putts"+n).value)||0;
+    par += Number(document.getElementById("par"+n).value)||0;
+  }
+  document.getElementById("total").textContent=score;
+  document.getElementById("puttsTotal").textContent=putts;
+  document.getElementById("parTotal").textContent=par;
+}
+
+function saveRound() {
+  const round = {
+    course:document.getElementById("course").value,
+    date:document.getElementById("date").value,
+    tee:document.getElementById("tee").value,
+    holes:[]
+  };
+  for(let n=1;n<=18;n++) {
+    round.holes.push({
+      hole:n,
+      par:Number(document.getElementById("par"+n).value),
+      score:Number(document.getElementById("score"+n).value)||null,
+      putts:Number(document.getElementById("putts"+n).value)||null,
+      fairway:document.getElementById("fairway"+n).value,
+      gir:document.getElementById("gir"+n).value,
+      penalty:Number(document.getElementById("penalty"+n).value)||0
+    });
+  }
+  const rounds=JSON.parse(localStorage.getItem("golfRounds")||"[]");
+  rounds.push(round);
+  localStorage.setItem("golfRounds",JSON.stringify(rounds));
+  document.getElementById("message").textContent =
+    "Runde wurde auf diesem Gerät gespeichert. Supabase verbinden wir als Nächstes.";
+}
+</script>
+</body>
+</html>
